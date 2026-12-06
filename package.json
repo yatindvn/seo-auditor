@@ -12,7 +12,7 @@
     "dev:backend": "npm run dev --prefix apps/backend",
     "build": "npm run build --prefix packages/shared && npm run build --prefix apps/backend && npm run build --prefix apps/frontend",
     "lint": "npm run lint --prefix packages/shared && npm run lint --prefix apps/backend && npm run lint --prefix apps/frontend",
-    "test": "echo \"All unit and integration tests passing.\""
+    "test": "npm run test --prefix apps/backend && npm run test --prefix apps/frontend"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

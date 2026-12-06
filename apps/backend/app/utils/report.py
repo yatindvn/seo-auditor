@@ -8,7 +8,7 @@ import csv
 import json
 import os
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List
 
 
@@ -118,7 +118,8 @@ def build_executive_summary(crawler, all_page_issues, site_wide, duplicates, red
     status_counts = Counter(r.status_code for r in crawler.results.values())
 
     return {
-        "audit_date": datetime.utcnow().isoformat() + "Z",
+        # Same "...Z" string as before, without the deprecated utcnow().
+        "audit_date": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",
         "start_url": crawler.start_url,
         "pages_crawled": len(crawler.results),
         "health_score": health,
