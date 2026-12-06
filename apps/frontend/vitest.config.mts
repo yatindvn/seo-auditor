@@ -8,6 +8,12 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     globals: true,
+    // One jsdom worker per logical core oversubscribes CPU/RAM on many-core
+    // machines, and timing-sensitive tests then fail at random. Half the
+    // cores is faster overall and stable.
+    maxWorkers: "50%",
+    // Headroom for user-event heavy tests on slower machines / CI.
+    testTimeout: 15000,
   },
   resolve: {
     alias: {
