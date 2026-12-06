@@ -191,8 +191,9 @@ export default function LandingPage() {
       startNewAudit(data.session_id);
       router.push("/dashboard");
     } catch (err: any) {
-      // fetch throws a TypeError when the server can't be reached at all.
-      const unreachable = err instanceof TypeError || err?.name === "AbortError";
+      // fetch throws a TypeError when the server can't be reached at all, and
+      // the start request gives up with a TimeoutError after 10 s.
+      const unreachable = err instanceof TypeError || err?.name === "AbortError" || err?.name === "TimeoutError";
       setSubmitError(unreachable
         ? { title: "Can't reach the server", message: "The audit server didn't respond. Check your connection, or try again in a minute." }
         : { title: "Couldn't start the audit", message: err?.message || "An unexpected error occurred." });

@@ -70,4 +70,12 @@ describe("audit form", () => {
     expect(alert).toHaveTextContent(/couldn't start the audit/i);
     expect(alert).toHaveTextContent("max_pages must be at most 5000");
   });
+
+  it("treats a start request that timed out as an unreachable server", async () => {
+    vi.spyOn(ApiService, "runAudit").mockRejectedValue(new DOMException("no answer", "TimeoutError"));
+    render(<LandingPage />);
+    await userEvent.type(field(), "example.com");
+    await userEvent.click(start());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/can't reach the server/i);
+  });
 });
