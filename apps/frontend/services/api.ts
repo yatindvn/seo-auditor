@@ -4,20 +4,35 @@ import type { Paginated } from "@/lib/api-hooks";
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || process.env.VITE_API_URL || "http://127.0.0.1:5000";
 const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || process.env.VITE_WS_URL || "ws://localhost:5000/ws";
 
+/** How long starting an audit may take before we call the server unreachable.
+ *  The server answers within a second (the crawl itself runs in the background);
+ *  without a limit the browser waits ~20 s on a dead connection. */
+export const AUDIT_START_TIMEOUT_MS = 10_000;
+
 export class ApiService {
   public static async runAudit(params: AuditRequestParams): Promise<{ status: string, session_id: string }> {
     const endpoint = `${API_BASE_URL}/api/audit`;
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(params),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(new DOMException("The audit server didn't respond in time", "TimeoutError")),
+      AUDIT_START_TIMEOUT_MS,
+    );
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(params),
+        signal: controller.signal,
+      });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.detail || `Audit request failed with status ${res.status}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.detail || `Audit request failed with status ${res.status}`);
+      }
+      return data as { status: string, session_id: string };
+    } finally {
+      clearTimeout(timer);
     }
-    return data as { status: string, session_id: string };
   }
 
   public static async checkHealth(): Promise<{ status: string }> {
