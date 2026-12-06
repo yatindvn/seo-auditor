@@ -23,7 +23,7 @@ export function GlobalNav() {
   return (
     <header className="sticky top-0 z-40 h-[52px] border-b bg-background/95 backdrop-blur">
       <nav className="mx-auto flex h-full max-w-7xl items-center gap-2 px-4 sm:px-6" aria-label="Main">
-        <Link href="/projects" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
+        <Link href="/" className="mr-2 flex items-center gap-2 font-semibold tracking-tight">
           <Search className="h-4 w-4 text-primary" aria-hidden /> SEO Auditor
         </Link>
         <div className="hidden items-center gap-1 md:flex">

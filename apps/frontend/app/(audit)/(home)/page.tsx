@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { useAudit } from "@/lib/audit-context";
 import { PageGuide } from "@/components/platform/page-guide";
 import { HOME_GUIDE } from "@/lib/page-guides";
 import { ApiService } from "@/services/api";
+import { ErrorState } from "@/components/platform/error-state";
+import { normalizeAuditUrl } from "@/lib/audit-url";
 import { buildRankTargets, countQueries, RankTargetRow } from "@/lib/rank-targets";
 import {
   ChevronDown,
@@ -97,6 +99,10 @@ export default function LandingPage() {
   
   const [isLoading, setIsLoading] = useState(false);
   const [urlError, setUrlError] = useState<string | null>(null);
+  // Shown on this page: a failure here used to go to the shared audit state, which
+  // nothing on the homepage displays, so the form just reset with no message.
+  const [submitError, setSubmitError] = useState<{ title: string; message: string } | null>(null);
+  const urlInputRef = useRef<HTMLInputElement>(null);
 
   // Sync preset values
   const handlePresetSelect = (presetId: string) => {
@@ -137,26 +143,34 @@ export default function LandingPage() {
 
   const rankQueryCount = useMemo(() => countQueries(rankRows), [rankRows]);
 
-  const validateUrl = (value: string): boolean => {
-    if (!value.trim()) {
-      setUrlError("Please enter a URL to audit.");
-      return false;
+  /** The cleaned-up address, or null after showing why it can't be used. The
+   *  field is brought into view and focused: on a phone the message would
+   *  otherwise sit off-screen above the Start button. */
+  const checkUrl = (value: string): string | null => {
+    const normalized = normalizeAuditUrl(value);
+    if (normalized) {
+      setUrlError(null);
+      return normalized;
     }
-    setUrlError(null);
-    return true;
+    setUrlError(value.trim() ? "Enter a valid web address, like example.com." : "Please enter a URL to audit.");
+    urlInputRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    urlInputRef.current?.focus({ preventScroll: true });
+    return null;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateUrl(url)) return;
+  const startAudit = async () => {
+    const target = checkUrl(url);
+    if (!target) return;
+    setUrl(target);
 
     setIsLoading(true);
     setError(null);
+    setSubmitError(null);
 
     try {
       const rankTargets = buildRankTargets(rankRows);
       const data = await ApiService.runAudit({
-        url: url.trim(),
+        url: target,
         // Mirrors MAX_PAGES_LIMIT in apps/backend/app/schemas/schemas.py, above
         // which the API returns 422. That ceiling is configurable there, so a
         // deployment can lower it; this clamp only stops the slider sending
@@ -177,10 +191,19 @@ export default function LandingPage() {
       startNewAudit(data.session_id);
       router.push("/dashboard");
     } catch (err: any) {
-      setError(err?.message || "An unexpected error occurred.");
+      // fetch throws a TypeError when the server can't be reached at all.
+      const unreachable = err instanceof TypeError || err?.name === "AbortError";
+      setSubmitError(unreachable
+        ? { title: "Can't reach the server", message: "The audit server didn't respond. Check your connection, or try again in a minute." }
+        : { title: "Couldn't start the audit", message: err?.message || "An unexpected error occurred." });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void startAudit();
   };
 
   const features = [
@@ -215,8 +238,13 @@ export default function LandingPage() {
             <div className="relative">
               <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-muted-foreground" />
               <Input
+                ref={urlInputRef}
                 id="target-url"
                 type="text"
+                inputMode="url"
+                autoComplete="url"
+                aria-invalid={urlError ? true : undefined}
+                aria-describedby={urlError ? "target-url-error" : undefined}
                 placeholder="https://example.com"
                 className={`h-12 w-full rounded-xl bg-background pl-11 text-base shadow-inner ${urlError ? "border-rose-500 ring-rose-500/20" : ""}`}
                 value={url}
@@ -224,7 +252,7 @@ export default function LandingPage() {
                 disabled={isLoading}
               />
             </div>
-            {urlError && <p className="text-xs text-rose-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> {urlError}</p>}
+            {urlError && <p id="target-url-error" className="text-xs text-rose-500 mt-1 flex items-center gap-1"><AlertCircle className="h-3 w-3" /> {urlError}</p>}
           </div>
 
           <div className="space-y-3">
@@ -463,6 +491,11 @@ export default function LandingPage() {
               </span>
             )}
           </Button>
+          {submitError && (
+            <ErrorState title={submitError.title} message={submitError.message}
+                        action={<Button type="button" variant="outline" size="sm" className="rounded-full active:scale-95"
+                                        onClick={() => void startAudit()}>Retry</Button>} />
+          )}
         </form>
       </div>
 
