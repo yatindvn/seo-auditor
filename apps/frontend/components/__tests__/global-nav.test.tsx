@@ -19,4 +19,10 @@ describe("GlobalNav", () => {
       render(<GlobalNav />);
       expect(screen.getByRole("link", { name: /new audit/i })).toHaveAttribute("href", "/");
     });
+
+  it("takes the logo to the homepage (the audit form)", () => {
+    pathname = "/projects";
+    render(<GlobalNav />);
+    expect(screen.getByRole("link", { name: /seo auditor/i })).toHaveAttribute("href", "/");
+  });
 });
